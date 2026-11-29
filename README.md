@@ -76,3 +76,14 @@ See `docs/test_matrix.md` for the precise inventory and known blockers.
 Translate and group tests without weakening their assertions or marking
 failures as passing. Run each repository-specific test set after editing it,
 then rerun the full suite. Commit the verified changes separately.
+
+## Debian Sid compatibility (VUFUSE)
+
+The suite was validated on **Debian Sid/unstable (amd64)** on 2026-11-29:
+**24/24 tests passed**. This result required a local rebuild of `vufuse.so`
+against the installed FUSE headers and a separately built `vufuse2fs.so`.
+See [the Debian Sid compatibility and reproduction notes](docs/debian-sid-vufuse.md)
+for the observed ABI mismatch, build instructions, validation and rollback.
+
+**Important:** The passing result describes the modified test environment;
+it must not be assumed to apply to an unmodified Debian Sid installation.
