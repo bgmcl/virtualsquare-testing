@@ -62,6 +62,8 @@ def test_vufuse_fat_read_only(virtual_shell, tmp_path):
     mount_point = tmp_path / "mount_point"
 
     create_directories(tmp_path, "mount_point")
+    host_marker = mount_point / "host_marker"
+    host_marker.write_text("original directory")
 
     # 2. Create and format the FAT disk image
     assert exit_code(
@@ -89,6 +91,12 @@ def test_vufuse_fat_read_only(virtual_shell, tmp_path):
         # 5. The filesystem must be readable
         assert exit_code(
             virtual_shell,
+            f"test ! -e {host_marker}"
+        ) == 0, "VUFUSE FAT mount is not active"
+
+
+        assert exit_code(
+            virtual_shell,
             f"ls {mount_point}"
         ) == 0
 
@@ -100,6 +108,7 @@ def test_vufuse_fat_read_only(virtual_shell, tmp_path):
 
         # 7. The file must not have been created
         assert exit_code(
+
             virtual_shell,
             f"test ! -e {mount_point}/test.txt"
         ) == 0
