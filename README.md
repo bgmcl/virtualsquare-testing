@@ -1,92 +1,78 @@
-# VirtualSquare – Automated Unit Testing
+# VirtualSquare Automated Integration Tests
 
-## Descrizione
+Regression tests for VirtualSquare functionality based on the official
+[VirtualSquare tutorials](https://wiki.virtualsquare.org/) and example scripts
+provided by Prof. Renzo Davoli. The test runner uses `pytest` and `pexpect`.
 
-Suite di test automatici per verificare le funzionalità VirtualSquare e individuare regressioni, sviluppata a partire dagli script Python della pexpect_unit_test e dai tutorial della wiki ufficiale VirtualSquare.
+## Supported environment
 
-Tecnologie: Python, pytest, pexpect, VUOS.
+**Debian Sid/unstable (amd64)** is the reference testing environment. Use the
+packages distributed by Debian; do not require pip, a Python virtual
+environment, or Python package version pins.
 
-## Stato del progetto
-
-| Componente | Test | Esito |
-|---|---:|---|
-| VUFS | 17 | 17 PASS |
-| UNREAL | 1 | PASS con purelibc 1.0.10 |
-| FUSE EXT2 | 3 | 3 PASS |
-| FUSE FAT | 3 | 3 PASS |
-| **Totale** | **24** | **24 PASS con purelibc 1.0.10** |
-
-VUFS: test delle modalità `bind`, `merge`, `cow`, `mincow`, delle eccezioni, dei metadati e delle modifiche virtuali.
-
-UNREAL: verifica dei livelli di virtualizzazione annidata.
-
-FUSE EXT2 e FAT: test di montaggio, accesso e operazioni sui file, comprese le verifiche di accesso in sola lettura tramite VUFUSE.
-
-Il dettaglio è riportato in `docs/matrice_test.md`.
-
-## Struttura
-
-- `tests/`: test automatici e fixture pytest
-- `strumenti/`: funzioni di supporto
-- `requirements.txt`: dipendenze Python
-- `run_tests.sh`: script di esecuzione
-
-## Ambiente verificato
-
-- Debian 13 (Trixie), amd64
-- Python 3.13.5
-- pytest 9.2.0
-- pexpect 4.9.0
-- VUOS 0.9.2-1
-
-## Installazione
-
-```bash
-sudo apt install python3 python3-venv python3-pip vuos
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+```sh
+sudo apt update
+sudo apt install git python3-pytest python3-pexpect vuos \
+    fuse2fs dosfstools fusefat vuos-mod-vufusefatfs
 ```
 
-## Esecuzione
+The FAT VUOS module is provided by the separately packaged
+`vuos-mod-vufusefatfs` package. The EXT2 VUOS extension (`vufuse2fs.so`)
+is **not** included in the observed Sid installation and must be obtained
+separately before its read-only integration test can succeed. Do not confuse
+`fuse2fs` (the command) with `vufuse2fs` (the VUOS extension).
 
-Per eseguire tutti i test:
+## Run the tests
 
-```bash
+```sh
 ./run_tests.sh
+./run_tests.sh tests/vuos
+/usr/bin/python3 -m pytest -v tests/vufuse2fs
+/usr/bin/python3 -m pytest -v tests/fusefatfs
 ```
 
-In alternativa:
+The runner always uses `/usr/bin/python3`, even if an unrelated virtual
+environment happens to be activated. The tests must run as an ordinary user,
+not as root.
 
-```bash
-python -m pytest -v tests/
-```
+## Directory layout
 
-Per eseguire la suite con `purelibc 1.0.10`, specificare la directory che contiene la libreria aggiornata:
+- `tests/vuos/`: VUFS and UNREAL functionality of the VUOS repository.
+- `tests/vufuse2fs/`: EXT2 integration (including the FUSE2fs executable).
+- `tests/fusefatfs/`: FAT integration tests.
+- `tests/conftest.py`: shared `spawn_process` and `virtual_shell` fixtures.
+- `helpers/commands.py`: `run_command` (status and output) and `exit_code`.
+- `helpers/files.py`: filesystem test-data helpers.
+- `pytest.ini`: automatic cleanup of pytest `tmp_path` directories.
+- `docs/test_matrix.md`: test inventory and observed environment results.
 
-```bash
-LD_LIBRARY_PATH="/percorso/alla/directory/purelibc" \
-python -m pytest -v tests/
-```
+`spawn_process` can start multiple processes in a single test, and cleans
+them up at test teardown. New network tests should create temporary switch
+sockets inside `tmp_path` and explicitly clean up any detached daemons or
+external resources they start.
 
-Nell'ambiente Debian standard sono stati verificati **23 PASS e 1 FAIL**, relativo al secondo livello di virtualizzazione UNREAL.
+## Coverage and validation status
 
-Il test UNREAL è stato verificato positivamente utilizzando `purelibc 1.0.10`.
+The repository contains **24 tests**: 17 VUFS, 1 UNREAL, 3 EXT2, and 3 FAT.
+Do not confuse test coverage with test success on a particular environment.
 
-**Risultato verificato: 18 passed.**
+- Historical Debian 13/Trixie results recorded before the migration include
+  a reported 24-pass run when `purelibc 1.0.10` was selected via
+  `LD_LIBRARY_PATH`. That is **not** a result obtained on Sid.
+- On Debian Sid with VUOS 0.9.4-1+b1, Python 3.14.10 and pytest 9.1.1, the
+  baseline full run was **13 passed, 11 failed** before installing the
+  missing FUSE utilities. Following package installation, a targeted FUSE
+  run was **4 passed, 2 failed**. The complete 24-test suite has **not**
+  yet been rerun with those dependencies installed.
+- Known issues include unavailable `vufuse2fs.so`, failing read-only FAT
+  behavior, failing nested UNREAL/VUFS paths, and unexpected UMVU termination
+  in selected MINCOW tests affecting `/etc/protocols`. These are observations,
+  not yet established upstream software bugs.
 
-## Nota su UNREAL
+See `docs/test_matrix.md` for the precise inventory and known blockers.
 
-Su Debian 13, purelibc 1.0.8-1+b1 impedisce il funzionamento del secondo livello `/unreal/unreal`.
+## Development workflow
 
-Il problema è coerente con il [Debian Bug #1144141](https://bugs.debian.org/1144141).
-
-Con purelibc 1.0.10, estratta localmente e utilizzata tramite `LD_LIBRARY_PATH`, il test passa senza modifiche al codice o ai pacchetti di sistema.
-
-## Sviluppi previsti
-
-La suite comprende attualmente i test VUFS, UNREAL e FUSE (EXT2 e FAT).
-
-I prossimi sviluppi riguarderanno i tutorial della rete virtuale VDE e le ulteriori funzionalità VirtualSquare non ancora coperte.
-
-Gli aggiornamenti saranno documentati attraverso commit Git e mediante diff o patch rispetto alla versione precedentemente sottoposta al docente.
+Translate and group tests without weakening their assertions or marking
+failures as passing. Run each repository-specific test set after editing it,
+then rerun the full suite. Commit the verified changes separately.

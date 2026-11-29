@@ -1,25 +1,19 @@
-# Ambiente virtuale Python
+# Local Python environments (never used by the test runner)
 .venv/
 venv/
 
-# Cache Python
+# Python and pytest caches
 __pycache__/
 *.pyc
 *.pyo
-
-# Cache pytest
 .pytest_cache/
 
-# Rapporti di copertura
+# Coverage and temporary artifacts
 .coverage
 htmlcov/
-
-# File temporanei
 *.log
 *.tmp
-
-# Configurazioni locali
 .env
 
-# Esercizi didattici non destinati alla consegna
-esempi/
+# Tutorial examples excluded from the distributed test suite
+examples/

@@ -1,21 +1,10 @@
 #!/usr/bin/env bash
-
-# Interrompe lo script se un comando fallisce
-set -e
-
-# Si posiziona nella directory del progetto
+# Run VirtualSquare tests with the Debian-packaged Python interpreter.
+set -euo pipefail
 cd "$(dirname "$0")"
 
-# Utilizza Python dell'ambiente virtuale, se presente
-if [ -x ".venv/bin/python" ]; then
-    PYTHON=".venv/bin/python"
-else
-    PYTHON="python3"
+printf '%s\n' '==================================' ' VirtualSquare - Automated Tests' '=================================='
+if [ "$#" -eq 0 ]; then
+    set -- tests/
 fi
-
-echo "=================================="
-echo " VirtualSquare - Test automatici"
-echo "=================================="
-
-# Esegue tutti i test presenti nella cartella tests
-"$PYTHON" -m pytest tests/ -v
+exec /usr/bin/python3 -m pytest -v "$@"
