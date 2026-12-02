@@ -15,23 +15,30 @@
 | `fusefatfs` | `test_fat.py` | 3 | FAT single/multithread mode and read-only access |
 | **Total** | | **24** | |
 
-## Debian Sid baseline
+## Debian Sid validation
 
-- OS: Debian Sid/unstable, kernel 7.3.6+deb14-amd64.
-- VUOS: 0.9.4-1+b1; Python: 3.14.10; pytest: 9.1.1.
-- Full suite before FUSE dependencies: **13 passed, 11 failed**.
-- Re-run of six FUSE tests after package installation: **4 passed, 2 failed**.
-- Full regression after refactoring: **not yet run**.
+Reference environment:
+- Debian Sid/unstable (amd64).
+- Python 3.14.10; pytest 9.1.1.
+- VUOS 0.9.4-1+b1; purelibc 1.0.10-1+b1.
+- Python dependencies provided by Debian packages.
 
-## Issues requiring follow-up
+## Validation history
 
-1. `vufuse2fs.so` is absent from the observed installation.
-2. VUFUSE FAT `ro` does not prevent file creation in the current test. Verify
-   successful mount activation and check for writes to the underlying directory.
-3. Second-level paths in UNREAL and repeated VUFS mounts fail on Sid.
-4. Selected MINCOW operations involving `/etc/protocols` cause UMVU to exit.
-5. Future networking tests need explicit cleanup of VDE switches, sockets,
-   subprocesses and other resources outside `tmp_path`.
+- Initial Sid setup: 13 passed, 11 failed.
+- After installing FUSE dependencies: 22 passed, 2 failed.
+- After the VUFUSE workaround (2026-11-29): 24 passed.
+- Latest full run (2026-12-02): **24 passed**.
 
-Historical Trixie outcomes (including the purelibc 1.0.10 run) are separate
-from the Sid validation results and must not be presented as Sid passes.
+## Compatibility notes
+
+The successful runs required a locally rebuilt vufuse.so
+and a separately built vufuse2fs.so module.
+
+These changes are not Debian-packaged fixes.
+See docs/debian-sid-vufuse.md for reproduction details.
+
+## Future work
+
+- Extend testing to VDE and IoTh.
+- Investigate an upstream VUFUSE compatibility fix.

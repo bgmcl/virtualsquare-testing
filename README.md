@@ -53,23 +53,19 @@ external resources they start.
 
 ## Coverage and validation status
 
-The repository contains **24 tests**: 17 VUFS, 1 UNREAL, 3 EXT2, and 3 FAT.
-Do not confuse test coverage with test success on a particular environment.
+The test suite contains **24 tests**: 17 VUFS, 1 UNREAL, 3 EXT2, and 3 FAT.
 
-- Historical Debian 13/Trixie results recorded before the migration include
-  a reported 24-pass run when `purelibc 1.0.10` was selected via
-  `LD_LIBRARY_PATH`. That is **not** a result obtained on Sid.
-- On Debian Sid with VUOS 0.9.4-1+b1, Python 3.14.10 and pytest 9.1.1, the
-  baseline full run was **13 passed, 11 failed** before installing the
-  missing FUSE utilities. Following package installation, a targeted FUSE
-  run was **4 passed, 2 failed**. The complete 24-test suite has **not**
-  yet been rerun with those dependencies installed.
-- Known issues include unavailable `vufuse2fs.so`, failing read-only FAT
-  behavior, failing nested UNREAL/VUFS paths, and unexpected UMVU termination
-  in selected MINCOW tests affecting `/etc/protocols`. These are observations,
-  not yet established upstream software bugs.
+- **Latest full test run (2026-12-02): 24 passed**, using `./run_tests.sh`
+  on Debian Sid/unstable (amd64).
+- All tests passed, including the strengthened FAT test that verifies
+  that the virtual mount is actually active.
+- Python, pytest and pexpect are provided by Debian packages.
+- The VUFUSE read-only tests required a locally rebuilt `vufuse.so`
+  and a separately built `vufuse2fs.so` module.
+- The passing result applies to this documented, locally adjusted
+  Debian Sid environment, not to an unmodified installation.
 
-See `docs/test_matrix.md` for the precise inventory and known blockers.
+See `docs/test_matrix.md` for test coverage and validation details.
 
 ## Development workflow
 

@@ -17,3 +17,4 @@ htmlcov/
 
 # Tutorial examples excluded from the distributed test suite
 examples/
+esempi/
