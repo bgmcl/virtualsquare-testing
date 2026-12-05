@@ -24,20 +24,24 @@ def test_vufs_virtual_chown(virtual_shell, tmp_path):
     copy_directory = tmp_path / "copies"
 
     # Load the VUFS module
+    # Linux: vu_insmod vufs
     assert exit_code(
         virtual_shell, "vu_insmod vufs"
     ) == 0
 
     # Virtualize /etc only
+    # Linux: vumount -t vufs -o mincow <copy_directory> /etc
     command = f"vumount -t vufs -o mincow {copy_directory} /etc"
     assert exit_code(virtual_shell, command) == 0
 
     # Change the owner virtually
     current_uid = os.getuid()
+    # Linux: chown <current_uid> /etc/protocols
     command = f"chown {current_uid} /etc/protocols"
     assert exit_code(virtual_shell, command) == 0
 
     # The owner must be the current user inside UMVU
+    # Linux: test "$(stat -c %u /etc/protocols)" -eq <current_uid>
     command = f'test "$(stat -c %u /etc/protocols)" -eq {current_uid}'
     assert exit_code(virtual_shell, command) == 0
 
@@ -47,11 +51,11 @@ def test_vufs_virtual_chown(virtual_shell, tmp_path):
 
 def test_vufs_virtual_chmod(virtual_shell, tmp_path):
 
-    # 1. Ensure this test does not run as root
+    # Ensure this test does not run as root
     if os.geteuid() == 0:
         pytest.skip("Run without sudo")
 
-    # 2. Locate the original file
+    # Locate the original file
     original_file = Path("/etc/protocols")
 
     if not original_file.is_file():
@@ -66,27 +70,31 @@ def test_vufs_virtual_chmod(virtual_shell, tmp_path):
     if original_permissions == 0o600:
         pytest.skip("The file already has 600 permissions")
 
-    # 3. Prepare the copy directory
+    # Prepare the copy directory
     create_directories(tmp_path, "copies")
     copy_directory = tmp_path / "copies"
 
-    # 4. Load the VUFS module
+    # Load the VUFS module
+    # Linux: vu_insmod vufs
     assert exit_code(
         virtual_shell, "vu_insmod vufs"
     ) == 0
 
-    # 5. Enable MINCOW on /etc
+    # Enable MINCOW on /etc
+    # Linux: vumount -t vufs -o mincow <copy_directory> /etc
     command = f"vumount -t vufs -o mincow {copy_directory} /etc"
     assert exit_code(virtual_shell, command) == 0
 
-    # 6. Change the permissions virtually
+    # Change the permissions virtually
+    # Linux: chmod 600 /etc/protocols
     assert exit_code(
         virtual_shell, "chmod 600 /etc/protocols"
     ) == 0
 
-    # 7. Permissions must be 600 inside UMVU
+    # Permissions must be 600 inside UMVU
+    # Linux: test "$(stat -c %a /etc/protocols)" = 600
     command = 'test "$(stat -c %a /etc/protocols)" = 600'
     assert exit_code(virtual_shell, command) == 0
 
-    # 8. Permissions must remain unchanged outside UMVU
+    # Permissions must remain unchanged outside UMVU
     assert (original_file.stat().st_mode & 0o777) == original_permissions

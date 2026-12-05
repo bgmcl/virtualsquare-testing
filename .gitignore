@@ -18,3 +18,5 @@ htmlcov/
 # Tutorial examples excluded from the distributed test suite
 examples/
 esempi/
+.vscode/
+uniforma_commenti.py

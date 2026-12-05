@@ -1,86 +1,54 @@
-# Debian Sid: VUFUSE compatibility and test environment
+# Debian Sid: VUFUSE compatibility notes
 
-## Scope
+## Purpose and results
 
-This note documents the Debian Sid (unstable, amd64) environment used to validate the
-VirtualSquare automated test suite on **2026-11-29**. It records a reproducible
-workaround for a VUFUSE binary compatibility issue seen on that machine. It is an
-environment setup note, **not a change to the Python tests**.
+These notes document a **local workaround** needed to run the VirtualSquare FAT
+and EXT2 tests on Debian Sid (unstable, amd64). They describe changes to the
+test environment, **not to the Python tests**.
 
-## Validated result
+| Validation date | Result | Coverage |
+| --- | --- | --- |
+| 2026-11-29 | **24 passed** | VUFS, UNREAL, FAT, EXT2 |
+| 2026-12-04 | **34 passed** | Previous tests plus 10 VDE tests |
 
-```text
-python3 -m pytest tests/ -v
-24 passed
-```
+Reference environment: Python 3.14.10, pytest 9.1.1, VUOS
+`0.9.4-1+b1` (source `0.9.4-1`), `libfuse3-4` `3.18.3-1` and
+purelibc `1.0.10-1+b1`. See the project README for the full test dependencies.
 
-The 24 tests include VUFS, UNREAL, FAT and EXT2 functionality. All tests passed
-after the environment changes described below.
+## Problem
 
-### Relevant versions observed
-
-| Component | Version |
-| --- | --- |
-| Debian | Sid/unstable, amd64 |
-| Python | 3.14.10 |
-| pytest | 9.1.1 |
-| FUSE userspace library (`libfuse3-4`) | 3.18.3-1 |
-| VUOS binary packages (`vuos`, `vuos-modules`, `vuos-umvu`, `libvumod0`) | 0.9.4-1+b1 |
-| VUOS source package | 0.9.4-1 |
-| `vuos-mod-vufusefatfs` | 0.4+dfsg-1 |
-| `libpurelibc1`, `libpurelibc-dev` | 1.0.10-1+b1 |
-
-Debian Sid is a rolling distribution. Package versions and the need for this
-workaround may change; verify against the installed versions before applying it.
-
-## Symptoms and diagnosis
-
-The FAT and EXT2 read-only tests initially failed, although the other 22 tests
-passed. A manual FAT mount, using a valid formatted image inside `umvu`, reported:
+Two read-only filesystem tests initially failed. Mounting a FAT image in `umvu`
+reported:
 
 ```text
 Fuse module vs vufuse support version mismatch
 vumount: Bad address
 ```
 
-The EXT2 mount initially failed because `vufuse2fs.so` was not installed. After
-building and installing it, the EXT2 mount showed the **same version mismatch**.
+The packaged `vufuse.so` checked a `struct fuse_operations` size of **336 bytes**
+(`0x150`), while the installed FUSE headers produced **344 bytes** (`0x158`).
+Rebuilding `vufuse.so` against those headers resolved the mismatch. The EXT2
+module `vufuse2fs.so` also had to be built separately because it was not
+installed by the Debian packages. The FAT module itself did not need rebuilding.
 
-The installed Debian `vufuse.so` contained a comparison against `0x150` (336
-bytes). A small C program compiled against the installed FUSE headers reported
-`sizeof(struct fuse_operations) == 344` bytes, for both `FUSE_USE_VERSION=35`
-and `314`. After rebuilding VUOS 0.9.4 on the current system, its `vufuse.so`
-contained a comparison against `0x158` (344 bytes).
+## Reproduce the workaround
 
-These observations, together with the successful retests, strongly indicate a
-binary interface mismatch between the installed VUFUSE module and the FUSE
-operations structures used by the filesystem modules. Changing only
-`FUSE_USE_VERSION` from `35` to `314` does **not** solve the size mismatch:
-with these headers both sizes were 344 bytes.
+> **Warning:** The steps below replace `vufuse.so`, a file owned by the Debian
+> `vuos-modules` package. Use a disposable VM, keep the backup, and check package
+> versions: Debian Sid changes frequently. This is not an upstream fix.
 
-## Reproducing the environment workaround
+### 1. Prepare the build environment
 
-> **Caution:** These commands replace a file managed by the Debian
-> `vuos-modules` package. Use a disposable VM or a dedicated test system.
-> Keep the original module backup. Future package upgrades may overwrite the
-> replacement. This is a locally validated workaround, not an upstream fix.
-
-### 1. Install build dependencies
-
-Install the runtime/test tools and the development dependencies needed for the
-workaround (some may already be installed):
+Install the test dependencies from the README and the required build tools:
 
 ```bash
 sudo apt update
-sudo apt install python3 python3-pytest python3-pexpect \
-    vuos vuos-umvu vuos-cmds vuos-modules \
-    vuos-mod-vufusefatfs fusefat fuse2fs \
-    dosfstools e2fsprogs libpurelibc1 libpurelibc-dev \
-    git cmake build-essential pkg-config \
-    libfuse3-dev libext2fs-dev uuid-dev libblkid-dev comerr-dev
+sudo apt install git cmake build-essential pkg-config \
+    libfuse3-dev libext2fs-dev uuid-dev libblkid-dev comerr-dev \
+    libpurelibc-dev
 ```
 
-Enable `deb-src` for Debian Sid if it is not already enabled. One option is:
+Enable a `deb-src` source for Sid **if one is not already configured**:
 
 ```bash
 sudo tee /etc/apt/sources.list.d/sid-src.sources >/dev/null <<'SRC'
@@ -93,12 +61,10 @@ SRC
 sudo apt update
 ```
 
-Do not create a duplicate `deb-src` entry if an equivalent one is already active.
+### 2. Rebuild and install `vufuse.so`
 
-### 2. Rebuild the VUFUSE module from the Debian source package
-
-Use the source package corresponding to the installed VUOS binary package. The
-following commands reproduced the fix for VUOS source **0.9.4-1**:
+These paths apply to VUOS source version **0.9.4-1**. Confirm that `apt source`
+retrieves the matching source version before building.
 
 ```bash
 cd ~
@@ -106,129 +72,76 @@ sudo apt build-dep vuos
 apt source vuos
 cmake -S ~/vuos-0.9.4 -B ~/vuos-0.9.4/build
 cmake --build ~/vuos-0.9.4/build --target vufuse -j2
-```
 
-Before replacing anything, inspect the rebuilt module on this **amd64** system:
-
-```bash
-objdump -d -M intel ~/vuos-0.9.4/build/vufuse/vufuse.so \
-    | grep -E 'cmp.*0x1(50|58)'
-```
-
-The observed new comparison was `cmp r12,0x158` (344 bytes); the original Debian
-binary used `cmp r12,0x150` (336 bytes). This is an architecture/compiler-
-dependent diagnostic, not a general validation script.
-
-Back up the original module and install the newly compiled one:
-
-```bash
+# Back up the original packaged module before replacing it.
 sudo cp -an /usr/lib/x86_64-linux-gnu/vu/modules/vufuse.so \
     /usr/lib/x86_64-linux-gnu/vu/modules/vufuse.so.backup
 sudo install -m 755 ~/vuos-0.9.4/build/vufuse/vufuse.so \
     /usr/lib/x86_64-linux-gnu/vu/modules/vufuse.so
 ```
 
-The `cp -an` command avoids overwriting an existing backup. Make sure that the
-backup was created from the original Debian file before replacing the module.
+Ensure the backup is of the **original Debian module**, not an earlier local
+replacement. An optional architecture-dependent diagnostic is:
 
-### 3. Build and install the VUFUSE EXT2 module
+```bash
+objdump -d -M intel ~/vuos-0.9.4/build/vufuse/vufuse.so \
+    | grep -E 'cmp.*0x1(50|58)'
+```
 
-The ordinary `fuse2fs` program does **not** supply `vufuse2fs.so`. This module
-was not present on the test machine and was built separately:
+On the validated machine, the rebuilt binary compared against `0x158`.
+
+### 3. Build and install `vufuse2fs.so`
 
 ```bash
 cd ~
 git clone https://github.com/virtualsquare/vufuse2fs.git
+git -C ~/vufuse2fs checkout 2a86abca5f1a3f87efaaac5cf3187058f7d0fa97
 cmake -S ~/vufuse2fs -B ~/vufuse2fs/build
 cmake --build ~/vufuse2fs/build -j2
 sudo install -m 755 ~/vufuse2fs/build/vufuse2fs.so \
     /usr/lib/x86_64-linux-gnu/vu/modules/vufuse2fs.so
 ```
 
-For **strict reproducibility**, record and pin the upstream commit used for the
-module before repeating this installation:
+**Revision note:** On 2026-12-04 the local repository was at the commit above,
+with no tracked source changes, and its built `.so` was byte-identical to the
+installed file (SHA-256:
+`f728f05e8699395a1651dd8c7bfeabbb54da44ad63dd7c28f42329c7c3813c64`).
+The commit was **not recorded at build time** on 2026-11-29; it is a reference
+revision, not a proven historical build revision. `vufuse2fs.so` is not managed
+by `dpkg` on the validated system.
 
-```bash
-git -C ~/vufuse2fs rev-parse HEAD
-```
+## Validate
 
-The exact upstream commit used on 2026-11-29 was not captured in the original
-troubleshooting session, so it must not be presented as a pinned revision.
-The manually installed `vufuse2fs.so` is not tracked by `dpkg`.
-
-### 4. Validate on a fresh VUOS shell
-
-A *new* `umvu` session is necessary to load the replaced `vufuse.so`. For
-example, prepare an EXT2 image **outside** the virtual shell:
-
-```bash
-WORKDIR=$(mktemp -d /tmp/vufuse-ext2-XXXXXX)
-truncate -s 10M "$WORKDIR/disk_image.img"
-/usr/sbin/mkfs.ext2 -F -q "$WORKDIR/disk_image.img"
-mkdir "$WORKDIR/mount_point"
-echo "$WORKDIR"
-```
-
-Use the printed absolute path in the new shell:
-
-```bash
-umvu bash --noprofile --norc
-vu_insmod vufuse
-vumount -t vufuse2fs -o ro /tmp/vufuse-ext2-XXXXXX/disk_image.img \
-    /tmp/vufuse-ext2-XXXXXX/mount_point
-# Replace XXXXXX with the actual directory name printed above.
-# Verify the command result immediately, before executing another command:
-echo "$?"
-ls -la /tmp/vufuse-ext2-XXXXXX/mount_point
-exit
-```
-
-Successful behavior: the mount command returns `0` and the virtual mount point
-shows `lost+found`. The FAT read-only test also passed with the rebuilt central
-`vufuse.so`; no FAT-module rebuild was required in this session.
-
-Finally run the full suite from the project root:
+Start **new** `umvu` processes after replacing the modules. From the project root:
 
 ```bash
 cd ~/virtualsquare-testing
-python3 -m pytest tests/ -v
+make
 ```
 
-Expected result on the validated environment: **24 passed**.
+The extended suite produced **34 passed** on 2026-12-04. This result applies to
+the locally adjusted Debian Sid environment, not necessarily to a fresh Sid
+installation.
 
 ## Rollback
 
-Exit all `umvu` sessions first. Restore the original VUFUSE module from its
-backup if it was created as described above:
+Exit all `umvu` sessions before restoring the original packaged module:
 
 ```bash
 sudo cp -a /usr/lib/x86_64-linux-gnu/vu/modules/vufuse.so.backup \
     /usr/lib/x86_64-linux-gnu/vu/modules/vufuse.so
 ```
 
-If the EXT2 module was manually installed by these steps and no packaged copy
-exists, remove that *specific* manually added file if necessary:
+If needed, remove the separately installed EXT2 module **only after confirming**
+that it is still unmanaged (`dpkg -S` should find no owning package):
 
 ```bash
+dpkg -S /usr/lib/x86_64-linux-gnu/vu/modules/vufuse2fs.so
 sudo rm /usr/lib/x86_64-linux-gnu/vu/modules/vufuse2fs.so
 ```
 
-Do not remove the file if it has since become managed by a Debian package.
-Check with `dpkg -S /usr/lib/x86_64-linux-gnu/vu/modules/vufuse2fs.so` first.
+## References
 
-## Project implications
-
-- Keep the original Python tests unchanged: they correctly detected the broken
-  virtual mount behavior.
-- Treat the 24 passing tests as results from the **documented, locally rebuilt**
-  environment, not evidence that an unmodified Sid installation will pass.
-- Prefer an upstream or Debian-packaged compatibility fix for long-term use.
-- Record package versions and the `vufuse2fs` source commit when reproducing or
-  reporting this result elsewhere.
-
-### References
-
-- [VirtualSquare VUOS source](https://github.com/virtualsquare/vuos)
-- [VirtualSquare VUFUSE EXT2 source](https://github.com/virtualsquare/vufuse2fs)
-- [Debian Sid `vuos-modules` package](https://packages.debian.org/sid/vuos-modules)
-- [Debian APT source repository configuration](https://wiki.debian.org/SourcesList)
+- [VirtualSquare VUOS](https://github.com/virtualsquare/vuos)
+- [VirtualSquare vufuse2fs](https://github.com/virtualsquare/vufuse2fs)
+- [Debian Sid `vuos-modules`](https://packages.debian.org/sid/vuos-modules)

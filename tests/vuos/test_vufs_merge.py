@@ -5,13 +5,13 @@ from helpers.files import create_directories
 
 def test_vufs_merge(virtual_shell, tmp_path):
 
-    # 1. Create the two test directories
+    # Create the two test directories
     create_directories(tmp_path, "source", "target")
 
     source_directory = tmp_path / "source"
     target_directory = tmp_path / "target"
 
-    # 2. Create files in both directories
+    # Create files in both directories
     (source_directory / "a.txt").write_text("FILE A")
     (target_directory / "b.txt").write_text("FILE B")
 
@@ -19,66 +19,75 @@ def test_vufs_merge(virtual_shell, tmp_path):
     (source_directory / "shared.txt").write_text("VERSION A")
     (target_directory / "shared.txt").write_text("VERSION B")
 
-    # 3. Load the VUFS module
+    # Load the VUFS module
+    # Linux: vu_insmod vufs
     assert exit_code(
         virtual_shell, "vu_insmod vufs"
     ) == 0
 
-    # 4. Mount in merge mode
+    # Mount in merge mode
+    # Linux: vumount -t vufs -o merge <source_directory> <target_directory>
     command = f"vumount -t vufs -o merge {source_directory} {target_directory}"
 
     assert exit_code(virtual_shell, command) == 0
 
-    # 5. Both files must be visible
+    # Both files must be visible
+    # Linux: test -f <target_directory>/a.txt
     assert exit_code(
         virtual_shell,
         f"test -f {target_directory}/a.txt"
     ) == 0
 
+    # Linux: test -f <target_directory>/b.txt
     assert exit_code(
         virtual_shell,
         f"test -f {target_directory}/b.txt"
     ) == 0
 
-    # 6. The source file wins in a name conflict
+    # The source file wins in a name conflict
+    # Linux: cmp -s <source_directory>/shared.txt <target_directory>/shared.txt
     assert exit_code(
         virtual_shell,
         f"cmp -s {source_directory}/shared.txt {target_directory}/shared.txt"
     ) == 0
 
-    # 7. The original file remains unchanged outside UMVU
+    # The original file remains unchanged outside UMVU
     assert (target_directory / "shared.txt").read_text() == "VERSION B"
 
 
 def test_vufs_merge_write(virtual_shell, tmp_path):
 
-    # 1. Create the two test directories
+    # Create the two test directories
     create_directories(tmp_path, "source", "target")
 
     source_directory = tmp_path / "source"
     target_directory = tmp_path / "target"
 
-    # 2. Load the VUFS module
+    # Load the VUFS module
+    # Linux: vu_insmod vufs
     assert exit_code(
         virtual_shell, "vu_insmod vufs"
     ) == 0
 
-    # 3. Mount in merge mode
+    # Mount in merge mode
+    # Linux: vumount -t vufs -o merge <source_directory> <target_directory>
     command = f"vumount -t vufs -o merge {source_directory} {target_directory}"
 
     assert exit_code(virtual_shell, command) == 0
 
-    # 4. Create a file in the virtual target directory
+    # Create a file in the virtual target directory
+    # Linux: printf 'NEW' > <target_directory>/new.txt
     command = f"printf 'NEW' > {target_directory}/new.txt"
 
     assert exit_code(virtual_shell, command) == 0
 
-    # 5. Verify that the file is visible inside UMVU
+    # Verify that the file is visible inside UMVU
+    # Linux: test -f <target_directory>/new.txt
     command = f"test -f {target_directory}/new.txt"
 
     assert exit_code(virtual_shell, command) == 0
 
-    # 6. Check the physical file location outside UMVU
+    # Check the physical file location outside UMVU
     assert (target_directory / "new.txt").read_text() == "NEW"
 
     assert not (source_directory / "new.txt").exists()

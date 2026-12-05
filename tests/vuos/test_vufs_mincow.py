@@ -4,35 +4,38 @@ from helpers.files import create_directories
 
 def test_vufs_mincow_allowed_write(virtual_shell, tmp_path):
 
-    # 1. Create directories A and B
+    # Create directories A and B
     create_directories(tmp_path, "copies", "originals")
 
     copy_directory = tmp_path / "copies"
     original_directory = tmp_path / "originals"
 
-    # 2. Create a writable original file
+    # Create a writable original file
     original_file = original_directory / "message.txt"
     original_file.write_text("ORIGINAL")
 
-    # 3. Load the VUFS module
+    # Load the VUFS module
+    # Linux: vu_insmod vufs
     assert exit_code(
         virtual_shell, "vu_insmod vufs"
     ) == 0
 
-    # 4. Enable MINCOW
+    # Enable MINCOW
+    # Linux: vumount -t vufs -o mincow <copy_directory> <original_directory>
     command = f"vumount -t vufs -o mincow {copy_directory} {original_directory}"
 
     assert exit_code(virtual_shell, command) == 0
 
-    # 5. Modify the file inside UMVU
+    # Modify the file inside UMVU
+    # Linux: printf 'MODIFIED' > <original_file>
     command = f"printf 'MODIFIED' > {original_file}"
 
     assert exit_code(virtual_shell, command) == 0
 
-    # 6. Verify that B was modified
+    # Verify that B was modified
     assert original_file.read_text() == "MODIFIED"
 
-    # 7. Verify that A contains no copy
+    # Verify that A contains no copy
     copy_file = copy_directory / "message.txt"
 
     assert not copy_file.exists()
@@ -51,16 +54,19 @@ def test_vufs_mincow_unwritable_directory(virtual_shell, tmp_path):
 
     try:
         # Load the VUFS module
+        # Linux: vu_insmod vufs
         assert exit_code(
             virtual_shell, "vu_insmod vufs"
         ) == 0
 
         # Enable MINCOW
+        # Linux: vumount -t vufs -o mincow <copy_directory> <original_directory>
         command = f"vumount -t vufs -o mincow {copy_directory} {original_directory}"
 
         assert exit_code(virtual_shell, command) == 0
 
         # Try to create a file inside UMVU
+        # Linux: printf 'NEW' > <original_directory>/new.txt
         command = f"printf 'NEW' > {original_directory}/new.txt"
 
         assert exit_code(virtual_shell, command) == 0
@@ -84,7 +90,7 @@ import pytest
 
 def test_vufs_mincow_system_file(virtual_shell, tmp_path):
 
-    # 1. Select the system file to check
+    # Select the system file to check
     real_file = "/etc/protocols"
 
     # Do not run the test if the original file
@@ -92,21 +98,23 @@ def test_vufs_mincow_system_file(virtual_shell, tmp_path):
     if os.geteuid() == 0 or os.access(real_file, os.W_OK):
         pytest.skip("The real file is writable: unsafe test")
 
-    # 2. Save the original content
+    # Save the original content
     with open(real_file, "rb") as file:
         original_content = file.read()
 
-    # 3. Create the directory for virtual copies
+    # Create the directory for virtual copies
     create_directories(tmp_path, "copies")
     copy_directory = tmp_path / "copies"
 
 
-    # 4. Load the VUFS module
+    # Load the VUFS module
+    # Linux: vu_insmod vufs
     assert exit_code(
         virtual_shell, "vu_insmod vufs"
     ) == 0
 
-    # 5. Mount the filesystem in MINCOW mode
+    # Mount the filesystem in MINCOW mode
+    # Linux: vumount -t vufs -o mincow,except=/tmp,except=/proc <copy_directory> /
     command = (
         "vumount -t vufs "
         f"-o mincow,except=/tmp,except=/proc {copy_directory} /"
@@ -114,23 +122,25 @@ def test_vufs_mincow_system_file(virtual_shell, tmp_path):
 
     assert exit_code(virtual_shell, command) == 0
 
-    # 6. Append a line to the virtualized file
+    # Append a line to the virtualized file
+    # Linux: printf '\n# VUFS_MINCOW_TEST\n' >> /etc/protocols
     command = (
         "printf '\\n# VUFS_MINCOW_TEST\\n' >> /etc/protocols"
     )
 
     assert exit_code(virtual_shell, command) == 0
 
-    # 7. The change must be visible inside UMVU
+    # The change must be visible inside UMVU
+    # Linux: grep -Fq '# VUFS_MINCOW_TEST' /etc/protocols
     command = "grep -Fq '# VUFS_MINCOW_TEST' /etc/protocols"
 
     assert exit_code(virtual_shell, command) == 0
 
-    # 8. The real file must remain unchanged outside UMVU
+    # The real file must remain unchanged outside UMVU
     with open(real_file, "rb") as file:
         assert file.read() == original_content
 
-    # 9. The modified copy must be stored in directory A
+    # The modified copy must be stored in directory A
     copy_file = copy_directory / "etc" / "protocols"
 
     assert copy_file.is_file()

@@ -1,85 +1,74 @@
-# VirtualSquare Automated Integration Tests
+# VirtualSquare – Automated Integration Tests
 
-Regression tests for VirtualSquare functionality based on the official
-[VirtualSquare tutorials](https://wiki.virtualsquare.org/) and example scripts
-provided by Prof. Renzo Davoli. The test runner uses `pytest` and `pexpect`.
+Automated integration and regression tests for [VirtualSquare](https://wiki.virtualsquare.org/), based on the official tutorials and example scripts provided by Prof. Renzo Davoli.
 
-## Supported environment
+The suite uses **Python**, **pytest** and **Pexpect** to run real VirtualSquare commands and verify their behavior. The reference environment is **Debian Sid/unstable (amd64)**.
 
-**Debian Sid/unstable (amd64)** is the reference testing environment. Use the
-packages distributed by Debian; do not require pip, a Python virtual
-environment, or Python package version pins.
+## Requirements
 
-```sh
+Install the test dependencies from Debian packages:
+
+```bash
 sudo apt update
-sudo apt install git python3-pytest python3-pexpect vuos \
-    fuse2fs dosfstools fusefat vuos-mod-vufusefatfs
+sudo apt install git make python3 python3-pytest python3-pexpect \
+    vuos vuos-umvu vuos-cmds vuos-modules \
+    fusefat fuse2fs vuos-mod-vufusefatfs dosfstools e2fsprogs \
+    vdeplug vde-switch vdens libvdeplug-slirp libvdeplug-vlan \
+    udhcpc iproute2 iputils-ping bind9-host
 ```
 
-The FAT VUOS module is provided by the separately packaged
-`vuos-mod-vufusefatfs` package. The EXT2 VUOS extension (`vufuse2fs.so`)
-is **not** included in the observed Sid installation and must be obtained
-separately before its read-only integration test can succeed. Do not confuse
-`fuse2fs` (the command) with `vufuse2fs` (the VUOS extension).
+Run the tests as an **ordinary user**, without `sudo`. No `pip` installation or Python virtual environment is required.
 
-## Run the tests
+**FAT/EXT2 compatibility:** On the reference Sid machine, `vufuse.so` had to be rebuilt against the installed FUSE headers, and `vufuse2fs.so` was installed separately. See [Debian Sid VUFUSE notes](docs/debian-sid-vufuse.md) before attempting the complete suite on a fresh machine. The workaround may not be needed with different package versions.
 
-```sh
-./run_tests.sh
-./run_tests.sh tests/vuos
-/usr/bin/python3 -m pytest -v tests/vufuse2fs
-/usr/bin/python3 -m pytest -v tests/fusefatfs
+## Running the tests
+
+From the project root:
+
+```bash
+make                                       # All tests
+./run_tests.sh tests/vuos                  # VUFS and UNREAL
+./run_tests.sh tests/fusefatfs             # FAT
+./run_tests.sh tests/vufuse2fs             # EXT2
+./run_tests.sh tests/vde                   # VDE
+./run_tests.sh tests/vde/test_vdens_vlan.py # One test file
 ```
 
-The runner always uses `/usr/bin/python3`, even if an unrelated virtual
-environment happens to be activated. The tests must run as an ordinary user,
-not as root.
+`make` calls `run_tests.sh`, which runs pytest using `/usr/bin/python3`.
 
-## Directory layout
+## Test coverage
 
-- `tests/vuos/`: VUFS and UNREAL functionality of the VUOS repository.
-- `tests/vufuse2fs/`: EXT2 integration (including the FUSE2fs executable).
-- `tests/fusefatfs/`: FAT integration tests.
-- `tests/conftest.py`: shared `spawn_process` and `virtual_shell` fixtures.
-- `helpers/commands.py`: `run_command` (status and output) and `exit_code`.
-- `helpers/files.py`: filesystem test-data helpers.
-- `pytest.ini`: automatic cleanup of pytest `tmp_path` directories.
-- `docs/test_matrix.md`: test inventory and observed environment results.
+| Component | Tests | Main functionality |
+| --- | ---: | --- |
+| VUFS | 17 | Bind, merge, COW, MINCOW, exceptions, metadata, deletion |
+| UNREAL | 1 | Nested virtual paths |
+| FAT | 3 | Filesystem integration and read-only virtual mounts |
+| EXT2 | 3 | Filesystem integration and read-only virtual mounts |
+| VDE | 10 | Switches, plugs, Ethernet transfer, VX-VDE, SLIRP, namespaces and VLANs |
+| **Total** | **34** | |
 
-`spawn_process` can start multiple processes in a single test, and cleans
-them up at test teardown. New network tests should create temporary switch
-sockets inside `tmp_path` and explicitly clean up any detached daemons or
-external resources they start.
+See the [test matrix](docs/test_matrix.md) for individual test modules and assertions.
 
-## Coverage and validation status
+## Project structure
 
-The test suite contains **24 tests**: 17 VUFS, 1 UNREAL, 3 EXT2, and 3 FAT.
+- `tests/vuos/`, `tests/fusefatfs/`, `tests/vufuse2fs/`, `tests/vde/`: tests grouped by component.
+- `tests/conftest.py`: shared Pexpect fixtures (`spawn_process`, `virtual_shell`) and process cleanup.
+- `helpers/commands.py`, `helpers/files.py`: command execution and test-data helpers.
+- `run_tests.sh`, `Makefile`, `pytest.ini`: test execution and configuration.
+- `docs/`: test inventory and Debian Sid compatibility notes.
 
-- **Latest full test run (2026-12-02): 24 passed**, using `./run_tests.sh`
-  on Debian Sid/unstable (amd64).
-- All tests passed, including the strengthened FAT test that verifies
-  that the virtual mount is actually active.
-- Python, pytest and pexpect are provided by Debian packages.
-- The VUFUSE read-only tests required a locally rebuilt `vufuse.so`
-  and a separately built `vufuse2fs.so` module.
-- The passing result applies to this documented, locally adjusted
-  Debian Sid environment, not to an unmodified installation.
+Tests use temporary directories where appropriate. The `spawn_process` fixture closes the processes it manages after each test.
 
-See `docs/test_matrix.md` for test coverage and validation details.
+## Validation and limitations
 
-## Development workflow
+- **2026-11-29:** 24 tests passed (VUFS, UNREAL, FAT and EXT2).
+- **2026-12-04:** **34 tests passed** with `make` on Debian Sid, including 10 VDE tests. A subsequent check found no residual test-user `vdens`, `vde_plug`, `vde_switch` or `umvu` processes.
+- These results apply to the **locally adjusted** Debian Sid installation described in the [VUFUSE notes](docs/debian-sid-vufuse.md), not necessarily to an unmodified Sid installation.
+- SLIRP/DNS tests require working network access; VX-VDE requires suitable local networking/multicast support.
+- The `cmd://` test uses a **local** `vde_plug slirp://` command; it does not test remote SSH.
 
-Translate and group tests without weakening their assertions or marking
-failures as passing. Run each repository-specific test set after editing it,
-then rerun the full suite. Commit the verified changes separately.
+## References
 
-## Debian Sid compatibility (VUFUSE)
-
-The suite was validated on **Debian Sid/unstable (amd64)** on 2026-11-29:
-**24/24 tests passed**. This result required a local rebuild of `vufuse.so`
-against the installed FUSE headers and a separately built `vufuse2fs.so`.
-See [the Debian Sid compatibility and reproduction notes](docs/debian-sid-vufuse.md)
-for the observed ABI mismatch, build instructions, validation and rollback.
-
-**Important:** The passing result describes the modified test environment;
-it must not be assumed to apply to an unmodified Debian Sid installation.
+- [Official VirtualSquare tutorials](https://wiki.virtualsquare.org/)
+- [Test matrix](docs/test_matrix.md)
+- [Debian Sid VUFUSE compatibility notes](docs/debian-sid-vufuse.md)
