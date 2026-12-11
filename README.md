@@ -44,8 +44,8 @@ make                                       # All tests
 | UNREAL | 1 | Nested virtual paths |
 | FAT | 3 | Filesystem integration and read-only virtual mounts |
 | EXT2 | 3 | Filesystem integration and read-only virtual mounts |
-| VDE | 10 | Switches, plugs, Ethernet transfer, VX-VDE, SLIRP, namespaces and VLANs |
-| **Total** | **34** | |
+| VDE | 11 | Switches, plugs, Ethernet transfer, VX-VDE, SLIRP, namespaces and VLANs |
+| **Total** | **35** | |
 
 See the [test matrix](docs/test_matrix.md) for individual test modules and assertions.
 
@@ -65,7 +65,11 @@ Tests use temporary directories where appropriate. The `spawn_process` fixture c
 - **2026-12-04:** **34 tests passed** with `make` on Debian Sid, including 10 VDE tests. A subsequent check found no residual test-user `vdens`, `vde_plug`, `vde_switch` or `umvu` processes.
 - These results apply to the **locally adjusted** Debian Sid installation described in the [VUFUSE notes](docs/debian-sid-vufuse.md), not necessarily to an unmodified Sid installation.
 - SLIRP/DNS tests require working network access; VX-VDE requires suitable local networking/multicast support.
-- The `cmd://` test uses a **local** `vde_plug slirp://` command; it does not test remote SSH.
+- The `cmd://` test uses a local `vde_plug slirp://` command.
+- The SSHLIRP test verifies SSH transport to localhost, DHCP and TCP communication. Communication between separate machines has not been tested.
+- **2026-12-11:** 35 tests passed using `make` on Debian Sid with SSHLIRP configured.
+- Without `SSHLIRP_SSH_KEY`: 34 passed, 1 skipped.
+- SSHLIRP requires passwordless SSH to localhost and verifies DHCP and TCP communication.
 
 ## References
 
