@@ -1,6 +1,6 @@
 # VirtualSquare test matrix
 
-The test suite includes **35 integration tests** across VUOS/VUFS, UNREAL, VUFUSE FAT/EXT2 and VDE. This inventory reflects the Debian Sid test environment validated on **2026-12-11**.
+**62 cases on 2026-12-23** · 42 VUOS, 11 VDE, 3 IoTh, 3 FAT and 3 EXT2. Counts include parametrized cases.
 
 | Repository group | Test module | Tests | Coverage |
 | --- | --- | ---: | --- |
@@ -26,7 +26,18 @@ The test suite includes **35 integration tests** across VUOS/VUFS, UNREAL, VUFUS
 | `vde` | `test_vdens_switch.py` | 1 | Two namespaces communicating through a VDE switch |
 | `vde` | `test_vdens_vlan.py` | 1 | Communication between two namespaces on VLAN 4 |
 | `vde` | `test_vlan_isolation.py` | 1 | No communication between VLAN 4 and VLAN 5 |
-| **Total** | | **35** | |
+| `vuos` | `test_unrealuidgid.py` | 4 | Virtual UID, GID, username and caller identity |
+| `vuos` | `test_vudevramdisk.py` | 4 | Block device, data, removal and host isolation |
+| `vuos` | `test_ramdisk_ext2.py` | 1 | Host marker and file persistence across EXT2 remount |
+| `vuos` | `test_tracer.py` | 7 | Default and -S modes, fork, exec and three exit codes |
+| `vuos` | `test_path_resolution.py` | 4 | Direct path, dot, parent and symbolic link |
+| `vuos` | `test_mount_priority.py` | 1 | Two mounts on one path and restoration after each unmount |
+| `vuos` | `test_file_descriptors.py` | 2 | Shared offsets after dup and fork |
+| `vuos` | `test_service.py` | 1 | Load, list, remove and reload vudev |
+| `ioth` | `test_ioth_stack.py` | 1 | Create a stack and TCP socket, then release both |
+| `ioth` | `test_ioth_udp.py` | 1 | Compare a loopback UDP datagram byte for byte |
+| `ioth` | `test_ioth_isolation.py` | 1 | Two stacks bind the same UDP address and receive distinct messages |
+| **Total** | | **62** | |
 
 ## Debian Sid reference environment
 
@@ -38,6 +49,8 @@ The test suite includes **35 integration tests** across VUOS/VUFS, UNREAL, VUFUS
 - VUFUSE central module locally rebuilt and EXT2 extension compiled/installed separately; see [Debian Sid compatibility guide](debian-sid-vufuse.md).
 
 ## Validation history
+
+- 2026-12-23 on Debian Sid with GCC, libioth-dev, nlinline-dev and libvdestack0 — **62 passed** with SSHLIRP, **61 passed and 1 skipped** without the key.
 
 - Initial Sid setup: 13 passed, 11 failed (original 24-test suite).
 - After installing FUSE dependencies: 22 passed, 2 failed.
@@ -58,7 +71,7 @@ The test suite includes **35 integration tests** across VUOS/VUFS, UNREAL, VUFUS
 - VLAN coverage includes both a positive same-VLAN connectivity test and a negative cross-VLAN isolation test.
 - The `spawn_process` fixture performs cleanup of its managed child processes; tests using detached daemons or external resources may need explicit cleanup.
 - The SSHLIRP test is optional. It requires passwordless SSH access to localhost and the `SSHLIRP_SSH_KEY` environment variable.
-- Without `SSHLIRP_SSH_KEY`, the SSHLIRP test is skipped while the remaining 34 tests run normally.
+- Without `SSHLIRP_SSH_KEY`, the SSHLIRP test is skipped while the remaining 61 tests run normally.
 
 ## Sources
 

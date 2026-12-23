@@ -112,6 +112,12 @@ by `dpkg` on the validated system.
 
 ## Validate
 
+Check the affected tests before running the full suite. The 2026-12-23 reference run passed all 62 cases with SSHLIRP configured. See the [README](../README.md) for all dependencies.
+
+```bash
+./run_tests.sh tests/fusefatfs tests/vufuse2fs tests/vuos/test_ramdisk_ext2.py
+```
+
 Start **new** `umvu` processes after replacing the modules. From the project root:
 
 ```bash

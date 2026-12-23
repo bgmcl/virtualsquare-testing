@@ -25,6 +25,7 @@ Place the file in the corresponding component directory:
 - tests/vuos/     VUOS, VUFS and UNREAL
 - tests/fusefatfs/ FAT filesystem
 - tests/vufuse2fs/ EXT2 filesystem
+- tests/ioth/     IoTh C examples and pytest wrappers
 - tests/vde/      Virtual Distributed Ethernet
 
 File names must start with `test_`.
@@ -71,6 +72,19 @@ Each test receives its own temporary directory.
 
 Avoid modifying real system files unless the operation
 is safely virtualized.
+
+### run_ioth
+
+The local fixture in `tests/ioth/conftest.py` returns a function. Pass the C source stem, without the extension. GCC builds the executable in tmp_path and links with -lioth. Compilation has a 30-second timeout and execution has a 10-second timeout. The helper checks both exit codes and returns stripped stdout.
+
+```python
+def test_ioth_udp(run_ioth):
+    # Linux: gcc -Wall -Wextra -o /tmp/ioth_udp tests/ioth/ioth_udp.c -lioth
+    # Linux: timeout 10 /tmp/ioth_udp
+    assert run_ioth("ioth_udp") == "UDP communication successful"
+```
+
+Compare the bytes in C before reporting success. Check cleanup errors. For shell tests, use run_command when both status and output matter. A failing command can otherwise look like a missing module. For mounts, place a marker underneath the mount and verify that it disappears inside VUOS and remains visible on the host.
 
 ## 4. Example: testing a VDE switch
 
@@ -168,6 +182,7 @@ make -C tests/vuos
 make -C tests/fusefatfs
 make -C tests/vufuse2fs
 make -C tests/vde
+./run_tests.sh tests/ioth
 ```
 
 Run one test file:
